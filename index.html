@@ -48,6 +48,16 @@
   .dm-line strong { color:#0f0; }
   #dmComposer { display:flex; gap:8px; }
   #dmComposer input { flex:1; min-width:0; }
+  #friendSections { margin-top:16px; border-top:1px solid #124d2a; padding-top:10px; }
+  #friendSections h4 { color:#0f0; margin:8px 0; }
+  .friend-row { display:flex; gap:6px; align-items:center; margin:6px 0; flex-wrap:wrap; }
+  .friend-row span { flex:1; min-width:100px; color:#b7ffc9; }
+  .friend-row button { padding:5px 8px; }
+  #commandPanel, #serverSettingsPanel { position:fixed; z-index:80; inset:5% 4%; max-width:720px; margin:auto; max-height:90vh; overflow:auto; padding:16px; background:#050b07; border:1px solid #0f0; box-shadow:0 0 24px #0f05; }
+  #commandList { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; max-height:46vh; overflow:auto; margin:12px 0; }
+  #commandList button { text-align:left; white-space:normal; font-size:12px; padding:7px; }
+  #commandPanel input, #serverSettingsPanel input, #serverSettingsPanel textarea, #serverSettingsPanel select { width:100%; margin:6px 0 12px; background:#000; color:#b7ffc9; border:1px solid #087b36; padding:9px; font:inherit; }
+  #serverSettingsPanel textarea { min-height:78px; resize:vertical; }
   #ownerServersPanel { position:fixed; z-index:30; inset:8% 5%; max-width:620px; margin:auto; max-height:84vh; overflow:auto; padding:16px; background:#050b07; border:1px solid #0f0; box-shadow:0 0 24px #0f05; }
   #ownerServerList .matrix-user { gap:10px; }
   #ownerServerList button { padding:5px 8px; }
@@ -90,7 +100,10 @@
   .bounce{animation:bounce .6s infinite} .spin{animation:spin 1.2s linear infinite}
   .shake{animation:shake .3s infinite} .pulse{animation:pulse .8s infinite}
   @media (max-width:600px){ #side{display:none} #top{flex-wrap:wrap} #bar{gap:6px} #bar button{padding:8px} #log{padding:10px} }
-</style>
+
+  .drag-handle { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .drag-handle.dragging { cursor: grabbing; }
+\n</style>
 </head>
 <body>
 
@@ -117,14 +130,14 @@
 <div id="chat" class="hidden">
   <div id="side"><h3>ONLINE</h3><div id="users"></div></div>
   <div id="main">
-    <div id="top"><span id="title"></span><span><button id="inviteBtn">INVITE</button> <button id="notificationsChatBtn">NOTIFICATIONS (0)</button> <button id="peopleSearchChatBtn">SEARCH PLAYERS</button> <button id="serverSettingsBtn" class="hidden">SERVER SETTINGS</button> <button id="ownerServersChatBtn" class="hidden">OWNER SERVERS</button> <button id="profileBtn">PROFILE</button> <button id="modBtn" class="hidden">MODERATION</button> <button id="muteBtn">SOUND ON</button> <button id="leaveBtn">LEAVE</button></span></div>
+    <div id="top"><span id="title"></span><span><button id="inviteBtn">INVITE</button> <button id="notificationsChatBtn">NOTIFICATIONS (0)</button> <button id="peopleSearchChatBtn">SEARCH PLAYERS</button> <button id="serverSettingsBtn" class="hidden">SERVER SETTINGS</button> <button id="ownerServersChatBtn" class="hidden">OWNER SERVERS</button> <button id="profileBtn">PROFILE</button> <button id="modBtn" class="hidden">MODERATION</button> <button id="ownerCmdBtn" class="hidden" type="button">30 COMMANDS</button> <button id="muteBtn">SOUND ON</button> <button id="leaveBtn">LEAVE</button></span></div>
     <div id="log"></div>
     <div id="tray" class="hidden">
       <div id="gifs"></div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
         <input id="imageFile" type="file" accept="image/gif,image/png,image/jpeg,image/webp" class="hidden">
         <button id="pickImageBtn" type="button">CHOOSE IMAGE / GIF</button>
-        <span id="imageHint" style="color:#888;font-size:12px">Pick a file from your device (max 80 KB)</span>
+        <span id="imageHint" style="color:#888;font-size:12px">Pick a GIF or image from your device (max 1 MB)</span>
       </div>
     </div>
     <div id="bar">
@@ -145,10 +158,11 @@
 <div id="peopleSearchPanel" class="hidden">
   <button id="closePeopleSearch" style="float:right">CLOSE</button>
   <h3 style="color:#0f0">// FIND PLAYERS</h3>
-  <p style="color:#999;font-size:12px">Search usernames of players who are currently online in a server, then open a private message.</p>
+  <p style="color:#999;font-size:12px">Search usernames of players who are currently online in the lobby or a server, send friend requests, or open a private message.</p>
   <input id="peopleSearchInput" placeholder="Search a player's username..." maxlength="20" style="width:100%">
   <div id="peopleResults"></div>
   <div id="peopleSearchStatus" style="color:#888;font-size:12px;margin-top:8px"></div>
+  <div id="friendSections"><h4>// FRIEND REQUESTS</h4><div id="friendRequests"></div><h4>// YOUR FRIENDS</h4><div id="friendsList"></div></div>
 </div>
 <div id="dmPanel" class="hidden">
   <button id="closeDm" style="float:right">CLOSE</button>
@@ -169,6 +183,20 @@
   <div class="matrix-tag">OWNER CONSOLE · LIVE ROOM USERS</div>
   <div id="modUsers"></div>
   <p class="matrix-tag">Client-side moderation is a convenience feature, not tamper-proof security. Server privacy and owner controls are not secure against modified clients without server-side authorization.</p>
+</div>
+<div id="commandPanel" class="hidden">
+  <button id="closeCommands" class="matrix-close" type="button">X</button><h3>// ADMIN COMMAND CENTER</h3>
+  <p class="matrix-tag">30 COMMANDS · OWNER / ADMIN ONLY</p><div id="commandList"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="commandInput" maxlength="300" placeholder="Type a command, e.g. /help" style="flex:1;min-width:180px"><button id="runCommand" type="button">RUN</button></div>
+  <p id="commandStatus" class="matrix-tag">Select a command or type one above.</p>
+</div>
+<div id="serverSettingsPanel" class="hidden">
+  <button id="closeServerSettings" class="matrix-close" type="button">X</button><h3 style="color:#0f0">// CUSTOMIZE YOUR SERVER</h3>
+  <label class="matrix-tag" for="customServerName">SERVER NAME</label><input id="customServerName" maxlength="30" placeholder="Server name">
+  <label class="matrix-tag" for="customServerDescription">DESCRIPTION</label><textarea id="customServerDescription" maxlength="180" placeholder="What is this server about?"></textarea>
+  <label class="matrix-tag" for="customServerPrivacy">VISIBILITY</label><select id="customServerPrivacy"><option value="public">PUBLIC</option><option value="private">PRIVATE (INVITE LINK ONLY)</option></select>
+  <div class="panel-actions"><button id="saveServerSettings" type="button">SAVE SETTINGS</button><button id="closeServerSettings2" type="button">CANCEL</button></div>
+  <p class="matrix-tag">Only the server creator or global owner can edit these settings.</p>
 </div>
 <div id="profilePanel" class="matrix-panel hidden">
   <button class="matrix-close" id="closeProfile">X</button>
@@ -221,9 +249,9 @@ async function hashToken(value) { const digest = await crypto.subtle.digest("SHA
 function localServerMeta(id) { return readServerMeta()[id] || null; }
 function serverMeta(id) { return localServerMeta(id) || serverDirectory[id] || null; }
 function isServerCreator(id) { const meta = serverMeta(id); return !!(meta && accountUser && meta.creatorUserId === accountUser.id); }
-function serverPresenceData(id) { const meta = serverMeta(id) || {}; return { serverPrivate: !!meta.isPrivate, serverCreatorId: meta.creatorUserId || "", serverCreatorName: meta.creatorName || "", serverInviteHash: meta.inviteHash || "" }; }
+function serverPresenceData(id) { const meta = serverMeta(id) || {}; return { serverPrivate: !!meta.isPrivate, serverCreatorId: meta.creatorUserId || "", serverCreatorName: meta.creatorName || "", serverInviteHash: meta.inviteHash || "", serverDescription:String(meta.description || "").slice(0,180) }; }
 function refreshServerOwnerButtons() {
-  const creator = !!srv && isServerCreator(srv);
+  const creator = !!srv && (isServerCreator(srv) || accountRole === "owner");
   $("serverSettingsBtn")?.classList.toggle("hidden", !creator);
   $("ownerServersBtn")?.classList.toggle("hidden", accountRole !== "owner");
   $("ownerServersChatBtn")?.classList.toggle("hidden", accountRole !== "owner");
@@ -320,11 +348,17 @@ async function loadAccountRole() {
   if (!accountUser) { accountRole = "player"; return; }
   const record = accountById(accountUser.id);
   if (!record) { accountUser = null; accountRole = "player"; accountUsername = ""; return; }
+  // Promote the configured owner account even if it was created before owner features were added.
+  if (String(record.username || "").toLowerCase() === OWNER_USERNAME.toLowerCase()) {
+    record.role = "owner";
+    writeLocalAccounts(readLocalAccounts().map(a => a.id === record.id ? record : a));
+  }
   accountRole = record.role || "player";
   accountUsername = record.username;
   iAmOwner = accountRole === "owner";
   ownerUnlocked = iAmOwner;
   $("modBtn").classList.toggle("hidden", !(accountRole === "owner" || accountRole === "admin"));
+  $("ownerCmdBtn")?.classList.toggle("hidden", !(accountRole === "owner" || accountRole === "admin"));
   $("logOutBtn").classList.remove("hidden");
   $("ownerServersBtn").classList.toggle("hidden", accountRole !== "owner");
   $("signUpBtn").classList.add("hidden");
@@ -377,6 +411,7 @@ function updateLocalAccountRole(userId, role) {
   if (accountUser?.id === userId) {
     accountRole = role; iAmOwner = role === "owner"; ownerUnlocked = iAmOwner;
     $("modBtn").classList.toggle("hidden", !(role === "owner" || role === "admin"));
+    $("ownerCmdBtn")?.classList.toggle("hidden", !(role === "owner" || role === "admin"));
     setAccountStatus("Your role is now " + role.toUpperCase() + ".");
   }
   return true;
@@ -502,7 +537,7 @@ async function connectOnline() {
         if (typeof serverId === "string" && /^[a-z0-9-]{1,30}$/.test(serverId)) {
           counts[serverId] = (counts[serverId] || 0) + 1;
           if (!known[serverId] && typeof p.presence.label === "string") known[serverId] = p.presence.label.slice(0, 30);
-          serverDirectory[serverId] = { id:serverId, label:String(p.presence.label || serverId).slice(0,30), creatorUserId:p.presence.serverCreatorId || "", creatorName:p.presence.serverCreatorName || "", isPrivate:!!p.presence.serverPrivate, inviteHash:p.presence.serverInviteHash || "" };
+          serverDirectory[serverId] = { id:serverId, label:String(p.presence.label || serverId).slice(0,30), creatorUserId:p.presence.serverCreatorId || "", creatorName:p.presence.serverCreatorName || "", isPrivate:!!p.presence.serverPrivate, inviteHash:p.presence.serverInviteHash || "", description:String(p.presence.serverDescription || "").slice(0,180) };
         }
       });
       renderServers();
@@ -524,6 +559,7 @@ async function connectOnline() {
       if (!payload?.srv) return;
       const prior = serverDirectory[payload.srv] || {};
       serverDirectory[payload.srv] = { ...prior, ...payload.meta, id:payload.srv };
+      if (typeof payload.meta?.label === "string") known[payload.srv] = payload.meta.label.slice(0,30);
       renderServers();
     });
     await waitForSubscribe(lobbyChannel);
@@ -693,7 +729,11 @@ async function connectOnline() {
     };
 
     onlineReady = true;
-    if (accountUser) setupPrivateInbox();
+    if (accountUser) {
+      setupPrivateInbox();
+      // Also publish lobby presence here in case the inbox channel was created before the lobby finished connecting.
+      try { await room.presence({ srv:null, label:null, name:accountUsername, userId:accountUser.id, avatar:profile.avatar || "◈", status:profile.status || "", bio:profile.bio || "", role:accountRole }); } catch(e) {}
+    }
     status.textContent = "ONLINE SERVICE CONNECTED. Choose a server and join your friend.";
     joinButton.disabled = false;
     joinButton.textContent = "JOIN";
@@ -717,7 +757,7 @@ $("logInBtn").onclick = async () => {
   try { await logInAccount(); }
   catch(e) { console.error("Log in failed:", e); setAccountStatus(e?.message || "Log in failed.", true); }
 };
-$("logOutBtn").onclick = async () => { if (inboxChannel && onlineClient) { try { await onlineClient.removeChannel(inboxChannel); } catch(e) {} inboxChannel = null; } await closeDirectMessage(); localStorage.removeItem(LOCAL_SESSION_KEY); accountUser=null; accountRole="player"; accountUsername=""; iAmOwner=false; ownerUnlocked=false; $("ownerServersBtn").classList.add("hidden"); $("ownerServersChatBtn").classList.add("hidden"); $("modBtn").classList.add("hidden"); $("logOutBtn").classList.add("hidden"); $("signUpBtn").classList.remove("hidden"); $("logInBtn").classList.remove("hidden"); setAccountStatus("Logged out."); };
+$("logOutBtn").onclick = async () => { if (inboxChannel && onlineClient) { try { await onlineClient.removeChannel(inboxChannel); } catch(e) {} inboxChannel = null; } await closeDirectMessage(); localStorage.removeItem(LOCAL_SESSION_KEY); accountUser=null; accountRole="player"; accountUsername=""; iAmOwner=false; ownerUnlocked=false; if (room) { try { await room.presence({srv:null,label:null,name:null}); } catch(e) {} } $("ownerServersBtn").classList.add("hidden"); $("ownerServersChatBtn").classList.add("hidden"); $("modBtn").classList.add("hidden"); $("ownerCmdBtn").classList.add("hidden"); $("commandPanel").classList.add("hidden"); $("logOutBtn").classList.add("hidden"); $("signUpBtn").classList.remove("hidden"); $("logInBtn").classList.remove("hidden"); setAccountStatus("Logged out."); };
 
 // Restore the local-only account session; no Supabase Auth is contacted.
 (async () => {
@@ -819,6 +859,136 @@ $("saveProfile").onclick = async () => {
   refreshProfilePreview(); closeProfile(); sys("Profile updated.");
 };
 $("modBtn").onclick = () => { if (accountRole !== "owner" && accountRole !== "admin") return; $("modPanel").classList.toggle("hidden"); $("profilePanel").classList.add("hidden"); $("publicProfilePanel").classList.add("hidden"); };
+
+// ---- 30 owner/admin commands ----
+const ADMIN_COMMANDS = [
+ ["help","Show all commands","/help"],["clear","Clear chat for everyone","/clear"],
+ ["announce","Post an announcement","/announce Server notice"],["kick","Kick a player","/kick playername"],
+ ["ban","Ban a player from this server session","/ban playername"],["rename","Rename this server","/rename New Name"],
+ ["private","Make this server invite-only","/private"],["public","Make this server public","/public"],
+ ["invite","Copy the invite link","/invite"],["users","List players here","/users"],
+ ["count","Show online player count","/count"],["serverinfo","Show server information","/serverinfo"],
+ ["whoami","Show your role","/whoami"],["promote","Give admin (owner only)","/promote playername"],
+ ["demote","Remove admin (owner only)","/demote playername"],["shutdown","Close server (owner only)","/shutdown"],
+ ["topic","Set the server description","/topic A place to play"],["rules","Set the server rules","/rules Be respectful"],
+ ["slowmode","Set your chat cooldown in seconds","/slowmode 3"],["mute","Hide a player's messages on your screen","/mute playername"],
+ ["unmute","Show a player's messages again","/unmute playername"],["dm","Open a private chat","/dm playername"],
+ ["profile","Open your profile","/profile"],["notifications","Open notifications","/notifications"],
+ ["serverlist","List active servers","/serverlist"],["owner","Show server creator","/owner"],
+ ["time","Show local time","/time"],["lock","Alias for /private","/lock"],
+ ["unlock","Alias for /public","/unlock"],["filter","Show censorship status","/filter"]
+];
+const locallyMutedNames = new Set();
+let localSlowModeSeconds = 0, lastPublicMessageAt = 0;
+function isPrivileged() { return accountRole === "owner" || accountRole === "admin"; }
+function renderAdminCommands() {
+  const list = $("commandList"); if (!list) return;
+  list.innerHTML = "";
+  ADMIN_COMMANDS.forEach(([name, description, example]) => {
+    const b = document.createElement("button");
+    b.textContent = "/" + name + " — " + description;
+    b.onclick = () => { $("commandInput").value = example; $("commandInput").focus(); };
+    list.appendChild(b);
+  });
+}
+function openCommandPanel() {
+  if (!isPrivileged()) { sys("Admin commands are only available to owners and admins."); return; }
+  renderAdminCommands(); $("commandPanel").classList.remove("hidden"); $("commandInput").focus();
+}
+$("ownerCmdBtn").onclick = openCommandPanel;
+$("closeCommands").onclick = () => $("commandPanel").classList.add("hidden");
+function commandTarget(name) {
+  const q = cleanUsername(name);
+  return roomPeers.find(p => !p.isMe && cleanUsername(p.presence?.name) === q) || null;
+}
+async function updateServerMetadata(patch) {
+  if (!srv) throw new Error("Join a server first.");
+  const existing = serverMeta(srv) || {};
+  const meta = { ...existing, ...patch };
+  if (accountUser && (isServerCreator(srv) || accountRole === "owner")) {
+    const all = readServerMeta(); all[srv] = meta; writeServerMeta(all);
+  }
+  if (lobbyChannel) {
+    const result = await lobbyChannel.send({ type:"broadcast", event:"server-update", payload:{ srv, meta:{ label:meta.label || label, description:meta.description || "", creatorUserId:meta.creatorUserId || "", creatorName:meta.creatorName || "", isPrivate:!!meta.isPrivate, inviteHash:meta.inviteHash || "", rules:meta.rules || "", slowmode:Number(meta.slowmode || 0) } } });
+    if (result !== "ok") throw new Error("Server update broadcast failed.");
+  }
+  serverDirectory[srv] = { ...(serverDirectory[srv] || {}), ...meta, id:srv };
+  renderServers();
+}
+async function setServerPrivacy(privateMode) {
+  if (!srv || (!isServerCreator(srv) && accountRole !== "owner")) throw new Error("Only the server creator or global owner can change visibility.");
+  const meta = serverMeta(srv) || {};
+  if (privateMode && !meta.inviteCode) meta.inviteCode = randomToken();
+  if (privateMode) meta.inviteHash = await hashToken(meta.inviteCode); else meta.inviteHash = "";
+  meta.isPrivate = !!privateMode;
+  const all = readServerMeta(); all[srv] = meta; writeServerMeta(all);
+  await updateServerMetadata({ isPrivate:meta.isPrivate, inviteHash:meta.inviteHash });
+  sys(privateMode ? "Server is now private. Use /invite to share access." : "Server is now public.");
+}
+async function runAdminCommand(raw) {
+  if (!isPrivileged()) { sys("ACCESS DENIED: commands are for admins and owners only."); return; }
+  const match = String(raw || "").trim().match(/^\/([a-z0-9]+)(?:\s+([\s\S]*))?$/i);
+  if (!match) { sys("Commands must start with /, for example /help."); return; }
+  const cmd = match[1].toLowerCase(), arg = (match[2] || "").trim();
+  if (!ADMIN_COMMANDS.some(c => c[0] === cmd)) { sys("Unknown command. Use /help to see all 30 commands."); return; }
+  try {
+    switch (cmd) {
+      case "help": sys("Available commands: " + ADMIN_COMMANDS.map(c => "/" + c[0]).join(" · ")); break;
+      case "clear": if (!nr) throw new Error("Join a server first."); await nr.emit("clear", { command:"clear-chat", actor:me, ownerPeerId:peerId }); $("log").innerHTML = ""; break;
+      case "announce": if (!arg) throw new Error("Usage: /announce your message"); await out("chat", { name:"SERVER", text:"[ANNOUNCEMENT] " + censorMessage(arg).slice(0,450), peerId }); break;
+      case "kick": case "ban": {
+        if (!arg) throw new Error("Enter a username.");
+        const target = commandTarget(arg); if (!target) throw new Error("That player is not in this server.");
+        if (target.presence?.role === "owner" || (accountRole === "admin" && target.presence?.role === "admin")) throw new Error("You cannot moderate that player.");
+        if (!confirm((cmd === "kick" ? "Kick " : "Ban ") + (target.presence?.name || arg) + "?")) break;
+        await nr.emit(cmd, { targetPeerId:target.id, ownerPeerId:peerId, ownerName:me });
+        sys(cmd.toUpperCase() + " request sent for " + (target.presence?.name || arg) + "."); break;
+      }
+      case "rename": {
+        if (!arg) throw new Error("Usage: /rename new server name");
+        if (!isServerCreator(srv) && accountRole !== "owner") throw new Error("Only the server creator or global owner can rename this server.");
+        const meta = serverMeta(srv) || {}; meta.label = arg.slice(0,30); known[srv] = meta.label; label = meta.label;
+        await updateServerMetadata({ label:meta.label }); $("title").textContent = "# " + label + "  (" + me + ")"; sys("Server renamed to " + label + "."); break;
+      }
+      case "private": case "lock": await setServerPrivacy(true); break;
+      case "public": case "unlock": await setServerPrivacy(false); break;
+      case "invite": $("inviteBtn").click(); break;
+      case "users": sys("Players here: " + roomPeers.map(p => p.presence?.name || "Player").join(", ")); break;
+      case "count": sys("Online in this server: " + roomPeers.length); break;
+      case "serverinfo": { const meta = serverMeta(srv) || {}; sys("Server: " + label + " · " + (meta.isPrivate ? "PRIVATE" : "PUBLIC") + " · " + roomPeers.length + " online · " + (meta.description || "No description")); break; }
+      case "whoami": sys("Account: " + accountUsername + " · ROLE: " + accountRole.toUpperCase()); break;
+      case "promote": case "demote": {
+        if (accountRole !== "owner") throw new Error("Only the global owner can change admin roles.");
+        if (!arg) throw new Error("Usage: /" + cmd + " username");
+        const target = commandTarget(arg); if (!target?.presence?.userId) throw new Error("That player is not in this server.");
+        const role = cmd === "promote" ? "admin" : "player";
+        await nr.emit("role", { targetPeerId:target.id, targetUserId:target.presence.userId, role, ownerPeerId:peerId });
+        sys("Role update sent: " + target.presence.name + " → " + role.toUpperCase() + "."); break;
+      }
+      case "shutdown": {
+        if (accountRole !== "owner") throw new Error("Only the global owner can shut down a server.");
+        if (!confirm("Shut down this server for everyone online?")) break;
+        const result = await lobbyChannel.send({ type:"broadcast", event:"server-shutdown", payload:{ srv, ownerPeerId:peerId, ownerName:accountUsername } });
+        if (result !== "ok") throw new Error("Shutdown request failed."); sys("Shutdown notice sent."); break;
+      }
+      case "topic": if (!arg) throw new Error("Usage: /topic description"); await updateServerMetadata({ description:censorMessage(arg).slice(0,180) }); sys("Server description updated."); break;
+      case "rules": if (!arg) throw new Error("Usage: /rules rules text"); await updateServerMetadata({ rules:censorMessage(arg).slice(0,180) }); sys("Server rules updated."); break;
+      case "slowmode": { const n = Number(arg); if (!Number.isInteger(n) || n < 0 || n > 30) throw new Error("Use /slowmode 0 through /slowmode 30."); localSlowModeSeconds = n; sys("Your chat cooldown is now " + n + " second(s)."); break; }
+      case "mute": case "unmute": { if (!arg) throw new Error("Usage: /" + cmd + " username"); const key = cleanUsername(arg); if (cmd === "mute") locallyMutedNames.add(key); else locallyMutedNames.delete(key); sys((cmd === "mute" ? "Muted " : "Unmuted ") + arg + " on your screen."); break; }
+      case "dm": { if (!arg) throw new Error("Usage: /dm username"); const person = onlinePlayerDirectory().find(p => cleanUsername(p.name) === cleanUsername(arg)); if (!person) throw new Error("That player is not currently online."); await openDirectMessage(person); break; }
+      case "profile": $("profileBtn").click(); break;
+      case "notifications": openNotifications(); break;
+      case "serverlist": { const ids = Object.keys(serverDirectory); sys(ids.length ? "Active servers: " + ids.map(id => (serverDirectory[id].label || id) + " (" + (counts[id] || 0) + ")").join(" · ") : "No active servers are visible."); break; }
+      case "owner": { const meta = serverMeta(srv) || {}; sys("Server creator: " + (meta.creatorName || "not listed") + (ownerPeerId ? " · global owner online" : "")); break; }
+      case "time": sys("Local time: " + new Date().toLocaleString()); break;
+      case "filter": sys("Chat censorship is ON. Filtered words are masked in chat and private messages."); break;
+    }
+    $("commandStatus").textContent = "Last command: /" + cmd;
+  } catch(e) { sys("Command failed: " + (e.message || "unknown error")); $("commandStatus").textContent = e.message || "Command failed."; }
+}
+$("runCommand").onclick = () => { const raw = $("commandInput").value; $("commandInput").value = ""; runAdminCommand(raw); };
+$("commandInput").onkeydown = e => { if (e.key === "Enter") $("runCommand").click(); };
+
 $("closeMod").onclick = () => $("modPanel").classList.add("hidden");
 $("inviteBtn").onclick = async () => {
   const id = srv || selected || "general", meta = serverMeta(id);
@@ -829,26 +999,36 @@ $("inviteBtn").onclick = async () => {
   try { await navigator.clipboard.writeText(url.href); sys("Invite link copied! Share it with the people you want to invite."); }
   catch (e) { prompt("Copy this server invite link:", url.href); }
 };
-$("serverSettingsBtn").onclick = async () => {
-  if (!srv || !isServerCreator(srv)) { sys("Only this server's creator can change its privacy."); return; }
-  const all = readServerMeta(), meta = all[srv];
-  if (!meta) return;
-  const makePrivate = !meta.isPrivate;
-  if (makePrivate) {
-    const ok = confirm("Make this server PRIVATE? Only people with its invite link can join. Existing players stay connected.");
-    if (!ok) return;
-    if (!meta.inviteCode) meta.inviteCode = randomToken();
-    meta.inviteHash = await hashToken(meta.inviteCode);
-    meta.isPrivate = true;
-  } else {
-    if (!confirm("Make this server PUBLIC again? Anyone can join.")) return;
-    meta.isPrivate = false; meta.inviteHash = "";
-  }
-  all[srv] = meta; writeServerMeta(all);
-  await room.presence({ srv, label, name: me, ...(accountRole === "owner" ? { ownerPeerId:peerId } : {}) });
-  if (lobbyChannel) { try { await lobbyChannel.send({ type:"broadcast", event:"server-update", payload:{ srv, meta:{ label:meta.label, creatorUserId:meta.creatorUserId, creatorName:meta.creatorName, isPrivate:meta.isPrivate, inviteHash:meta.inviteHash } } }); } catch(e) {} }
-  refreshServerOwnerButtons(); renderServers();
-  sys(meta.isPrivate ? "Server is now PRIVATE. Use INVITE to copy its private link." : "Server is now PUBLIC.");
+function openServerSettings() {
+  if (!srv || (!isServerCreator(srv) && accountRole !== "owner")) { sys("Only this server's creator or global owner can customize it."); return; }
+  const meta = serverMeta(srv) || {};
+  $("customServerName").value = meta.label || label || srv;
+  $("customServerDescription").value = meta.description || "";
+  $("customServerPrivacy").value = meta.isPrivate ? "private" : "public";
+  $("serverSettingsPanel").classList.remove("hidden");
+}
+$("serverSettingsBtn").onclick = openServerSettings;
+function closeServerSettings() { $("serverSettingsPanel").classList.add("hidden"); }
+$("closeServerSettings").onclick = closeServerSettings;
+$("closeServerSettings2").onclick = closeServerSettings;
+$("saveServerSettings").onclick = async () => {
+  if (!srv || (!isServerCreator(srv) && accountRole !== "owner")) return sys("You do not have permission to edit this server.");
+  const all = readServerMeta(), meta = all[srv] || serverMeta(srv);
+  if (!meta) return sys("Server settings could not be loaded.");
+  const newName = $("customServerName").value.trim().slice(0,30);
+  if (!newName) return sys("Enter a server name.");
+  meta.label = newName;
+  meta.description = $("customServerDescription").value.trim().slice(0,180);
+  const makePrivate = $("customServerPrivacy").value === "private";
+  if (makePrivate && !meta.inviteCode) meta.inviteCode = randomToken();
+  if (makePrivate) meta.inviteHash = await hashToken(meta.inviteCode); else meta.inviteHash = "";
+  meta.isPrivate = makePrivate;
+  all[srv] = meta; writeServerMeta(all); known[srv] = newName; label = newName;
+  if (room) await room.presence({ srv, label, name:me, userId:accountUser?.id, avatar:profile.avatar || "◈", status:profile.status || "", bio:profile.bio || "", role:accountRole, ...(accountRole === "owner" ? { ownerPeerId:peerId } : {}) });
+  if (lobbyChannel) { try { await lobbyChannel.send({ type:"broadcast", event:"server-update", payload:{ srv, meta:{ label:meta.label, description:meta.description, creatorUserId:meta.creatorUserId, creatorName:meta.creatorName, isPrivate:meta.isPrivate, inviteHash:meta.inviteHash } } }); } catch(e) {} }
+  $("title").textContent = "# " + label + "  (" + me + ")";
+  closeServerSettings(); refreshServerOwnerButtons(); renderServers();
+  sys("Server customized: " + label + (meta.isPrivate ? " · PRIVATE" : " · PUBLIC"));
 };
 function renderOwnerServerList() {
   const list = $("ownerServerList"); if (!list) return;
@@ -889,6 +1069,12 @@ $("closeOwnerServers").onclick = () => $("ownerServersPanel").classList.add("hid
 try { const params = new URLSearchParams(location.hash.replace(/^#/, "")); const match = params.get("server"); if (match) { selected = match.slice(0,30); if (!known[selected]) known[selected] = selected.replace(/-/g," "); serverInviteToken = params.get("invite") || ""; renderServers(); } } catch (e) {}
 
 // ---- log helpers (all text via textContent) ----
+const CENSOR_WORDS = ["fuck", "shit", "bitch", "asshole", "bastard", "cunt", "dick", "piss", "damn", "motherfucker", "wtf", "stfu"];
+function censorMessage(value) {
+  const escaped = CENSOR_WORDS.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = new RegExp("\\b(?:" + escaped.join("|") + ")\\b", "gi");
+  return String(value || "").replace(pattern, word => word[0] + "*".repeat(Math.max(0, word.length - 1)));
+}
 function add(n) { $("log").appendChild(n); $("log").scrollTop = $("log").scrollHeight; }
 function sys(t) { const d = document.createElement("div"); d.className = "sys"; d.textContent = "* " + t; add(d); }
 function line(name, mine, ownerMarker) {
@@ -898,7 +1084,8 @@ function line(name, mine, ownerMarker) {
 }
 function showText(m, mine) {
   if (typeof m.data?.text !== "string") return;
-  const d = line(m.data.name, mine, !!m.data.ownerPeerId); d.appendChild(document.createTextNode(m.data.text.slice(0, 500))); add(d); mine ? SFX.send() : SFX.recv();
+  if (!mine && locallyMutedNames.has(cleanUsername(m.data.name))) return;
+  const d = line(m.data.name, mine, !!m.data.ownerPeerId); d.appendChild(document.createTextNode(censorMessage(m.data.text).slice(0, 500))); add(d); mine ? SFX.send() : SFX.recv();
 }
 function showGif(m, mine) {
   const d = line(m.data?.name || "someone", mine, !!m.data?.ownerPeerId);
@@ -914,7 +1101,8 @@ function showGif(m, mine) {
   if (typeof m.data?.url === "string") {
     try {
       const u = new URL(m.data.url);
-      if (u.protocol !== "https:" || !/\.(gif)(?:$|[?#])/i.test(u.href)) return;
+      if (u.protocol !== "https:" || !/\.(gif|png|jpe?g|webp)(?:$|[?#])/i.test(u.href)) return;
+      if (Number(m.data.fileSize || 0) > 1024 * 1024) return;
       const img = document.createElement("img");
       img.className = "chatgif"; img.src = u.href; img.alt = "Animated GIF";
       img.loading = "lazy"; d.appendChild(document.createElement("br")); d.appendChild(img);
@@ -970,6 +1158,68 @@ function cacheIncomingMessage(person, text) {
   arr.push({ name:person.name, text:String(text || "").slice(0,500) });
   inboxCache.set(person.id, arr.slice(-100));
 }
+function friendStorageKey(suffix) { return "tg_" + suffix + "_" + (accountUser?.id || "guest"); }
+function readFriendData(suffix) { try { const x = JSON.parse(localStorage.getItem(friendStorageKey(suffix)) || "[]"); return Array.isArray(x) ? x : []; } catch(e) { return []; } }
+function writeFriendData(suffix, value) { try { localStorage.setItem(friendStorageKey(suffix), JSON.stringify(value)); } catch(e) {} }
+function readFriends() { return readFriendData("friends_v1"); }
+function writeFriends(value) { writeFriendData("friends_v1", value); }
+function readFriendRequests() { return readFriendData("friend_requests_v1"); }
+function writeFriendRequests(value) { writeFriendData("friend_requests_v1", value); }
+async function sendInboxEvent(userId, event, payload) {
+  if (!onlineClient || !userId) throw new Error("Multiplayer is not connected.");
+  const channel = onlineClient.channel(await accountInboxName(userId), { config:{ broadcast:{ self:false, ack:true } } });
+  try {
+    await waitForSubscribe(channel);
+    const result = await channel.send({ type:"broadcast", event, payload });
+    if (result !== "ok") throw new Error("Realtime send failed: " + result);
+  } finally { try { await onlineClient.removeChannel(channel); } catch(e) {} }
+}
+function isFriend(userId) { return readFriends().some(f => f.id === userId); }
+function hasSentRequest(userId) { return readFriendRequests().some(r => r.id === userId); }
+async function requestFriend(person) {
+  if (!accountUser || !person?.id || isFriend(person.id) || hasSentRequest(person.id)) return;
+  try {
+    await sendInboxEvent(person.id, "friend-request", { from:accountUser.id, to:person.id, name:accountUsername, sentAt:Date.now() });
+    writeFriendRequests([...readFriendRequests(), { id:person.id, name:person.name, sentAt:Date.now() }]);
+    addNotification({ kind:"friend", title:"Friend request sent to " + person.name, detail:"They must be online to receive it." });
+    renderPeopleSearch();
+  } catch(e) { sys("Friend request failed: " + (e.message || "connection error")); }
+}
+async function answerFriendRequest(request, accepted) {
+  writeFriendRequests(readFriendRequests().filter(r => r.id !== request.id));
+  if (accepted) {
+    const friends = readFriends();
+    if (!friends.some(f => f.id === request.id)) friends.push({ id:request.id, name:request.name });
+    writeFriends(friends);
+  }
+  try {
+    await sendInboxEvent(request.id, "friend-response", { from:accountUser.id, to:request.id, name:accountUsername, accepted:!!accepted });
+    addNotification({ kind:"friend", title:accepted ? "You and " + request.name + " are now friends" : "Declined " + request.name + "'s request", detail:"Friend list updated." });
+  } catch(e) { addNotification({ kind:"friend", title:"Friend choice saved", detail:"The other player is offline, so they may not see your response yet." }); }
+  renderPeopleSearch();
+}
+function renderFriendSections() {
+  const reqBox = $("friendRequests"), friendsBox = $("friendsList");
+  if (!reqBox || !friendsBox || !accountUser) return;
+  const requests = readFriendRequests(); reqBox.innerHTML = "";
+  if (!requests.length) reqBox.textContent = "No pending requests.";
+  requests.forEach(r => {
+    const row = document.createElement("div"); row.className = "friend-row";
+    const name = document.createElement("span"); name.textContent = r.name;
+    const accept = document.createElement("button"); accept.textContent = "ACCEPT"; accept.onclick = () => answerFriendRequest(r, true);
+    const decline = document.createElement("button"); decline.textContent = "DECLINE"; decline.onclick = () => answerFriendRequest(r, false);
+    row.append(name, accept, decline); reqBox.appendChild(row);
+  });
+  const friends = readFriends(); friendsBox.innerHTML = "";
+  if (!friends.length) friendsBox.textContent = "No friends yet. Search online players to add some.";
+  friends.forEach(f => {
+    const row = document.createElement("div"); row.className = "friend-row";
+    const name = document.createElement("span"); name.textContent = "◆ " + f.name;
+    const msg = document.createElement("button"); msg.textContent = "MESSAGE"; msg.onclick = () => openDirectMessage({ id:f.id, name:f.name });
+    const remove = document.createElement("button"); remove.textContent = "REMOVE"; remove.onclick = () => { writeFriends(readFriends().filter(x => x.id !== f.id)); renderPeopleSearch(); };
+    row.append(name, msg, remove); friendsBox.appendChild(row);
+  });
+}
 function onlinePlayerDirectory() {
   if (!lobbyChannel) return [];
   const unique = new Map();
@@ -986,18 +1236,24 @@ function renderPeopleSearch() {
   const results = onlinePlayerDirectory().filter(p => !q || cleanUsername(p.name).includes(q));
   $("peopleResults").innerHTML = "";
   results.forEach(person => {
-    const b = document.createElement("button");
-    b.textContent = person.avatar + "  " + person.name + (person.role === "owner" ? " ★ OWNER" : "") + (person.server ? " · " + person.server : "");
-    if (person.role === "owner") b.classList.add("owner-rainbow");
-    b.onclick = () => openDirectMessage(person);
-    $("peopleResults").appendChild(b);
+    const row = document.createElement("div"); row.className = "friend-row";
+    const message = document.createElement("button");
+    message.textContent = person.avatar + " " + person.name + (person.role === "owner" ? " ★ OWNER" : "") + (person.server ? " · " + person.server : " · LOBBY");
+    if (person.role === "owner") message.classList.add("owner-rainbow");
+    message.onclick = () => openDirectMessage(person);
+    const friend = document.createElement("button");
+    if (isFriend(person.id)) { friend.textContent = "FRIEND ✓"; friend.disabled = true; }
+    else if (hasSentRequest(person.id)) { friend.textContent = "REQUEST SENT"; friend.disabled = true; }
+    else { friend.textContent = "ADD FRIEND"; friend.onclick = () => requestFriend(person); }
+    row.append(message, friend); $("peopleResults").appendChild(row);
   });
-  $("peopleSearchStatus").textContent = results.length ? results.length + " online player(s) found." : "No matching players are online right now.";
+  $("peopleSearchStatus").textContent = results.length ? results.length + " online player(s) found across the lobby and servers." : "No matching players are online right now. Try again when they are online.";
+  renderFriendSections();
 }
 function openPeopleSearch() {
   if (!accountUser) { if ($("peopleSearchStatus")) $("peopleSearchStatus").textContent = "Sign up or log in first."; return; }
   $("peopleSearchPanel").classList.remove("hidden");
-  renderPeopleSearch();
+  renderPeopleSearch(); renderFriendSections();
   $("peopleSearchInput").focus();
 }
 async function accountInboxName(userId) {
@@ -1011,12 +1267,38 @@ async function setupPrivateInbox() {
   inboxChannel.on("broadcast", { event:"dm" }, ({ payload }) => {
     if (!payload || payload.to !== accountUser?.id || !payload.from) return;
     const sender = { id:payload.from, name:String(payload.name || "Player").slice(0,20), avatar:"◈" };
-    const message = String(payload.text || "").slice(0,500);
+    const message = censorMessage(String(payload.text || "").slice(0,500));
     cacheIncomingMessage(sender, message);
     addNotification({ kind:"dm", title:"New private message from " + sender.name, detail:message.slice(0,90), person:sender });
     if (dmTarget?.id === sender.id && !$("dmPanel").classList.contains("hidden")) appendDmMessage(sender.name, message);
   });
-  try { await waitForSubscribe(inboxChannel); }
+  inboxChannel.on("broadcast", { event:"friend-request" }, ({ payload }) => {
+    if (!payload || payload.to !== accountUser?.id || !payload.from || payload.from === accountUser.id) return;
+    const pending = readFriendRequests();
+    if (!pending.some(r => r.id === payload.from)) {
+      pending.push({ id:payload.from, name:String(payload.name || "Player").slice(0,20), sentAt:Date.now() });
+      writeFriendRequests(pending);
+      addNotification({ kind:"friend", title:"Friend request from " + String(payload.name || "Player").slice(0,20), detail:"Open player search to accept or decline." });
+      renderPeopleSearch();
+    }
+  });
+  inboxChannel.on("broadcast", { event:"friend-response" }, ({ payload }) => {
+    if (!payload || payload.to !== accountUser?.id || !payload.from) return;
+    if (payload.accepted) {
+      const friends = readFriends();
+      if (!friends.some(f => f.id === payload.from)) friends.push({ id:payload.from, name:String(payload.name || "Player").slice(0,20) });
+      writeFriends(friends);
+      addNotification({ kind:"friend", title:String(payload.name || "Player") + " accepted your friend request", detail:"You are now friends." });
+    } else {
+      addNotification({ kind:"friend", title:String(payload.name || "Player") + " declined your friend request", detail:"Friend request declined." });
+    }
+    renderPeopleSearch();
+  });
+  try {
+    await waitForSubscribe(inboxChannel);
+    // Keep signed-in players discoverable from the main menu, not only inside rooms.
+    if (room) await room.presence({ srv:null, label:null, name:accountUsername, userId:accountUser.id, avatar:profile.avatar || "◈", status:profile.status || "", bio:profile.bio || "", role:accountRole });
+  }
   catch(e) { try { await onlineClient.removeChannel(inboxChannel); } catch(_) {} inboxChannel = null; }
 }
 async function closeDirectMessage() {
@@ -1048,17 +1330,18 @@ async function openDirectMessage(person) {
 function appendDmMessage(name, value) {
   const line = document.createElement("div"); line.className = "dm-line";
   const who = document.createElement("strong"); who.textContent = name + ": ";
-  line.appendChild(who); line.appendChild(document.createTextNode(String(value).slice(0,500)));
+  line.appendChild(who); line.appendChild(document.createTextNode(censorMessage(String(value)).slice(0,500)));
   $("dmMessages").appendChild(line); $("dmMessages").scrollTop = $("dmMessages").scrollHeight;
 }
 async function sendDirectMessage() {
   const value = $("dmInput").value.trim();
   if (!value || !dmChannel || !dmTarget) return;
-  const payload = { from:accountUser.id, to:dmTarget.id, name:accountUsername, text:value.slice(0,500), sentAt:Date.now() };
+  const cleanValue = censorMessage(value).slice(0,500);
+  const payload = { from:accountUser.id, to:dmTarget.id, name:accountUsername, text:cleanValue, sentAt:Date.now() };
   try {
     const result = await dmChannel.send({ type:"broadcast", event:"dm", payload });
     if (result !== "ok") throw new Error("Realtime send failed: " + result);
-    appendDmMessage(accountUsername, value); $("dmInput").value = "";
+    appendDmMessage(accountUsername, cleanValue); $("dmInput").value = "";
   } catch(e) { appendDmMessage("SYSTEM", "Message failed to send. " + (e.message || "")); }
 }
 $("notificationsMenuBtn").onclick = openNotifications;
@@ -1110,7 +1393,7 @@ $("joinBtn").onclick = async () => {
     const existingPeers = nr.peers().filter(p => !p.isMe);
     const existingOwner = existingPeers.find(p => p.presence?.ownerPeerId);
     ownerPeerId = existingOwner?.presence?.ownerPeerId || null;
-    iAmOwner = accountRole === "owner" || accountRole === "admin";
+    iAmOwner = accountRole === "owner";
     const takenInRoom = nr.peers().some(p => !p.isMe && cleanUsername(p.presence?.name) === cleanUsername(n));
     if (takenInRoom || usernameTaken(n)) {
       await nr.leave(); nr = null;
@@ -1142,7 +1425,8 @@ $("joinBtn").onclick = async () => {
     localStorage.setItem("tg_user", n);
     localStorage.setItem("tg_profile", JSON.stringify(profile));
   } catch (e) {}
-  $("title").textContent = "# " + label + "  (" + me + ")";
+  $("title").textContent = "# " + label + "  (" + me + (accountRole === "owner" ? " · OWNER" : accountRole === "admin" ? " · ADMIN" : "") + ")";
+  $("ownerCmdBtn").classList.toggle("hidden", !isPrivileged());
   refreshServerOwnerButtons();
   $("log").innerHTML = ""; settled = false;
   $("login").classList.add("hidden"); $("chat").classList.remove("hidden");
@@ -1157,6 +1441,7 @@ $("joinBtn").onclick = async () => {
       const owner = ch.peers.find(p => p.presence?.ownerPeerId);
       if (owner) { ownerPeerId = owner.presence.ownerPeerId; if (ownerPeerId === peerId) iAmOwner = true; }
       $("modBtn").classList.toggle("hidden", !(accountRole === "owner" || accountRole === "admin"));
+      $("ownerCmdBtn").classList.toggle("hidden", !isPrivileged());
       $("modUsers").innerHTML = "";
       ch.peers.forEach(p => {
         const name = String(p.presence?.name || "someone").slice(0, 20);
@@ -1198,7 +1483,7 @@ $("leaveBtn").onclick = async () => {
   if (room) { try { await room.presence({ srv: null, label: null, name: null }); } catch (e) {} }
   iAmOwner = accountRole === "owner"; ownerPeerId = null; ownerUnlocked = iAmOwner; $("modBtn").classList.toggle("hidden", !(accountRole === "owner" || accountRole === "admin"));
   $("serverSettingsBtn").classList.add("hidden");
-  $("chat").classList.add("hidden"); $("login").classList.remove("hidden"); $("tray").classList.add("hidden");
+  $("chat").classList.add("hidden"); $("login").classList.remove("hidden"); $("tray").classList.add("hidden"); $("commandPanel").classList.add("hidden"); $("serverSettingsPanel").classList.add("hidden");
 };
 
 // ---- send ----
@@ -1277,7 +1562,16 @@ $("whiteTrickButton").onclick = () => {
   requestAnimationFrame(() => $("text").focus());
 };
 function sendText() {
-  const t = $("text").value.trim(); if (!t) return;
+  const original = $("text").value.trim(); if (!original) return;
+  if (original.startsWith("/")) {
+    $("text").value = "";
+    if (!isPrivileged()) { sys("ACCESS DENIED: slash commands are only for admins and owners."); return; }
+    runAdminCommand(original); return;
+  }
+  const t = censorMessage(original);
+  if (localSlowModeSeconds && Date.now() - lastPublicMessageAt < localSlowModeSeconds * 1000) {
+    sys("Slow mode: wait " + Math.ceil((localSlowModeSeconds * 1000 - (Date.now() - lastPublicMessageAt)) / 1000) + " second(s)."); return;
+  }
   if (t.toUpperCase() === "TRICK") { $("text").value = ""; openWhiteTrick(); return; }
   // Keep the chat-clear command separate from the owner Easter egg.
   // During the armed owner attempt, the document key handler captures 5555
@@ -1288,6 +1582,7 @@ function sendText() {
     if (nr) out("clear", { command: "clear-chat", peerId });
     return;
   }
+  lastPublicMessageAt = Date.now();
   out("chat", { name: me, text: t, peerId }); $("text").value = "";
 }
 $("send").onclick = sendText;
@@ -1301,9 +1596,10 @@ ANIMS.forEach(([e, a]) => {
 $("gifBtn").onclick = () => $("tray").classList.toggle("hidden");
 
 
-// Choose an image/GIF from your device instead of pasting an image URL.
+// Upload GIFs and images to Supabase Storage; the chat broadcast carries only the public URL.
+const GIF_BUCKET = "chat-gifs";
 $("pickImageBtn").onclick = () => $("imageFile").click();
-$("imageFile").onchange = () => {
+$("imageFile").onchange = async () => {
   const file = $("imageFile").files && $("imageFile").files[0];
   if (!file) return;
   const allowed = ["image/gif", "image/png", "image/jpeg", "image/webp"];
@@ -1311,55 +1607,106 @@ $("imageFile").onchange = () => {
     $("imageHint").textContent = "Choose a GIF, PNG, JPG, or WebP image.";
     $("imageFile").value = ""; return;
   }
-  // Keep Realtime broadcasts below common payload limits.
-  if (file.size > 300 * 1024) {
-    $("imageHint").textContent = "File too large. Choose an image/GIF up to 300 KB.";
+  if (file.size > 1024 * 1024) {
+    $("imageHint").textContent = "File too large. GIFs and images must be 1 MB or less.";
     $("imageFile").value = ""; return;
   }
-  if (!nr) {
+  if (!nr || !onlineClient) {
     sys("Join a server before sharing an image.");
     $("imageFile").value = ""; return;
   }
-  $("imageHint").textContent = "Sending " + file.name + "...";
-  const reader = new FileReader();
-  reader.onload = async () => {
-    const imageData = reader.result;
-    if (typeof imageData !== "string") {
-      $("imageHint").textContent = "Couldn't read that image.";
-      $("imageFile").value = ""; return;
-    }
-    // Keep the original file-size limit at 300 KB. Base64 adds overhead, so
-    // split the data URL into small broadcasts and let receivers reassemble it.
-    if (imageData.length > 420000) {
-      $("imageHint").textContent = "That image is too large after encoding. Try a smaller GIF.";
-      $("imageFile").value = ""; return;
-    }
-    const chunkSize = 42000;
-    const chunkCount = Math.ceil(imageData.length / chunkSize);
-    const transferId = peerId + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
-    showGif({ data: { name: me, imageData, peerId, ...(iAmOwner ? { ownerPeerId: peerId } : {}) } }, true);
-    try {
-      for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++) {
-        await nr.emit("gif", {
-          name: me, peerId, ...(iAmOwner ? { ownerPeerId: peerId } : {}),
-          transferId, chunkIndex, chunkCount, mime: file.type,
-          imageChunk: imageData.slice(chunkIndex * chunkSize, (chunkIndex + 1) * chunkSize)
-        });
-      }
-      $("imageHint").textContent = "GIF sent! (Up to 300 KB)";
-    } catch (sendError) {
-      console.error("GIF send failed:", sendError);
-      $("imageHint").textContent = "GIF could not be sent. Try a smaller file.";
-    }
-    $("tray").classList.add("hidden");
-    $("imageFile").value = "";
-  };
-  reader.onerror = () => {
-    $("imageHint").textContent = "Couldn't read that file.";
-    $("imageFile").value = "";
-  };
-  reader.readAsDataURL(file);
+  $("imageHint").textContent = "Uploading " + file.name + "...";
+  try {
+    const extension = ({"image/gif":"gif", "image/png":"png", "image/jpeg":"jpg", "image/webp":"webp"})[file.type];
+    const objectPath = (srv || "chat") + "/" + peerId + "-" + Date.now() + "-" + randomToken().slice(0,10) + "." + extension;
+    const result = await onlineClient.storage.from(GIF_BUCKET).upload(objectPath, file, {
+      cacheControl:"3600", upsert:false, contentType:file.type
+    });
+    if (result.error) throw result.error;
+    const publicResult = onlineClient.storage.from(GIF_BUCKET).getPublicUrl(objectPath);
+    const publicUrl = publicResult?.data?.publicUrl;
+    if (!publicUrl) throw new Error("Storage did not return a public image URL.");
+    await out("gif", { name:me, url:publicUrl, mime:file.type, fileSize:file.size, peerId });
+    $("imageHint").textContent = "Sent! (Maximum 1 MB)";
+  } catch (e) {
+    console.error("Image/GIF upload failed:", e);
+    $("imageHint").textContent = "Upload failed. Run the storage setup SQL, then try again.";
+    sys("Image/GIF upload failed: " + (e?.message || "Storage is not configured."));
+  }
+  $("tray").classList.add("hidden");
+  $("imageFile").value = "";
 };
+
+
+// ---- Draggable pop-up windows ----
+function makePanelDraggable(panelId, handleSelector) {
+  const panel = document.getElementById(panelId);
+  const handle = panel?.querySelector(handleSelector);
+  if (!panel || !handle || panel.dataset.dragReady === "1") return;
+  panel.dataset.dragReady = "1";
+  handle.classList.add("drag-handle");
+  handle.title = "Drag to move this window";
+
+  let activePointer = null;
+  let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+
+  handle.addEventListener("pointerdown", event => {
+    if (event.target.closest("button, input, textarea, select, a")) return;
+    if (event.button !== undefined && event.button !== 0) return;
+
+    const rect = panel.getBoundingClientRect();
+    activePointer = event.pointerId;
+    startX = event.clientX;
+    startY = event.clientY;
+    startLeft = rect.left;
+    startTop = rect.top;
+
+    panel.style.position = "fixed";
+    panel.style.left = rect.left + "px";
+    panel.style.top = rect.top + "px";
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+    panel.style.margin = "0";
+    panel.style.transform = "none";
+    panel.style.maxWidth = "calc(100vw - 16px)";
+    handle.classList.add("dragging");
+    try { handle.setPointerCapture(event.pointerId); } catch (e) {}
+    event.preventDefault();
+  });
+
+  handle.addEventListener("pointermove", event => {
+    if (activePointer !== event.pointerId) return;
+    const margin = 8;
+    const width = panel.offsetWidth;
+    const height = panel.offsetHeight;
+    const left = Math.max(margin, Math.min(window.innerWidth - width - margin, startLeft + event.clientX - startX));
+    const top = Math.max(margin, Math.min(window.innerHeight - height - margin, startTop + event.clientY - startY));
+    panel.style.left = left + "px";
+    panel.style.top = top + "px";
+  });
+
+  const stopDrag = event => {
+    if (activePointer !== event.pointerId) return;
+    activePointer = null;
+    handle.classList.remove("dragging");
+  };
+  handle.addEventListener("pointerup", stopDrag);
+  handle.addEventListener("pointercancel", stopDrag);
+}
+
+function enableDraggablePanels() {
+  [
+    ["peopleSearchPanel", "h3"],
+    ["dmPanel", "h3"],
+    ["notificationPanel", "h3"],
+    ["ownerServersPanel", "h3"],
+    ["modPanel", "h3"],
+    ["profilePanel", "h3"],
+    ["publicProfilePanel", "h3"]
+  ].forEach(([id, selector]) => makePanelDraggable(id, selector));
+}
+
+enableDraggablePanels();
 </script>
 </body>
 </html>
